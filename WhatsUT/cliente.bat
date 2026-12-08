@@ -1,4 +1,1 @@
-@echo off
-rem Abre a tela de login do cliente WhatsUT (pode abrir varias vezes para testar com varios usuarios).
-cd /d "%~dp0"
-java -cp bin cliente.TelaLogin
+java -Djava.rmi.server.hostname=26.55.68.44 -cp bin cliente.TelaLogin

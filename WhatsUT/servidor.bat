@@ -1,4 +1,1 @@
-@echo off
-rem Abre a tela do servidor WhatsUT.
-cd /d "%~dp0"
-java -cp bin servidor.TelaServidor
+java -Djava.rmi.server.hostname=26.195.179.93 -cp bin servidor.TelaServidor
