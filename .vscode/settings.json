@@ -1,0 +1,4 @@
+{
+    "java.project.sourcePaths": ["WhatsUT/src"],
+    "java.project.referencedLibraries": ["WhatsUT/lib/**/*.jar"]
+}
