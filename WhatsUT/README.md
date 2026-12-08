@@ -56,3 +56,77 @@ O teste sobe um servidor na porta 1199 e usa clientes de verdade por RMI. Ele co
 - o aviso de servidor encerrando.
 
 Cada item mostra `OK` ou `FALHOU`, e o teste termina com `RESULTADO: TUDO OK`.
+
+## Aviso: duas máquinas por VPN (Radmin, Hamachi, ZeroTier...)
+
+Com VPN, cada máquina tem pelo menos duas redes (a VPN e o Wi-Fi ou cabo). Por isso o Java quase sempre anuncia o IP errado no callback.
+
+**Sintoma:** o login funciona, mas logo depois o log do servidor mostra `fulano caiu (não respondeu ao callback).`. Mensagens, listas e arquivos não chegam a esse cliente.
+
+**Regra de ouro:** cada máquina informa **o próprio IP da VPN**, nunca o da outra.
+
+| Onde | O que preencher |
+|---|---|
+| Tela do servidor: **IP do servidor** | o IP da VPN da máquina do servidor |
+| Tela de login: **Servidor (IP)** | o IP da VPN da máquina do servidor |
+| `cliente.bat`: `-Djava.rmi.server.hostname` | o IP da VPN **da máquina onde o cliente roda** |
+
+### Passo a passo
+
+Nos exemplos, o servidor está em `26.10.20.30` e o cliente da outra máquina em `26.40.50.60`.
+
+1. **Descubra o IP da VPN em cada máquina.** Ele aparece no próprio programa da VPN. Também dá para ver pelo terminal:
+
+   ```
+   ipconfig
+   ```
+
+   Procure o adaptador da VPN (por exemplo, "Radmin VPN") e anote o "Endereço IPv4".
+
+2. **Libere o Java no firewall de cada máquina.** Abra o PowerShell **como administrador** e descubra onde está o `java.exe`:
+
+   ```
+   (Get-Command java).Source
+   ```
+
+   Depois crie a regra, trocando o caminho pelo que apareceu:
+
+   ```
+   New-NetFirewallRule -DisplayName "Java RMI WhatsUT" -Direction Inbound -Action Allow -Profile Any -Program "C:\Program Files\Eclipse Adoptium\jdk-25.0.2.10-hotspot\bin\java.exe"
+   ```
+
+   A regra é pelo programa, e não por porta, porque o RMI usa uma porta aleatória para o serviço e para o callback. `-Profile Any` é necessário porque o Windows costuma classificar a rede da VPN como "Pública".
+
+3. **Teste se uma máquina enxerga a outra.** Em cada máquina, rode `ping` com o IP da outra:
+
+   ```
+   ping 26.10.20.30
+   ```
+
+   Na máquina do cliente, com o servidor já iniciado, confira também a porta do registro:
+
+   ```
+   Test-NetConnection 26.10.20.30 -Port 1099
+   ```
+
+   O esperado é `TcpTestSucceeded : True`.
+
+4. **Na máquina do servidor:** abra o `servidor.bat`, preencha **IP do servidor** com `26.10.20.30` e clique em **Iniciar**.
+
+5. **Em cada máquina que roda cliente:** edite o `cliente.bat` com o IP **dela**. Na máquina `26.40.50.60`, fica assim:
+
+   ```
+   @echo off
+   cd /d "%~dp0"
+   java -Djava.rmi.server.hostname=26.40.50.60 -cp bin cliente.TelaLogin
+   ```
+
+   Se a máquina do servidor também rodar um cliente, o `cliente.bat` dela leva `26.10.20.30`.
+
+6. **Na tela de login:** preencha **Servidor (IP)** com `26.10.20.30` e a porta `1099`.
+
+7. **Confira no log do servidor:** deve aparecer `fulano entrou.` sem o `caiu` logo depois.
+
+> O IP no `cliente.bat` vale só para aquela máquina. Antes de enviar o projeto para o git, volte a linha para `java -cp bin cliente.TelaLogin`, ou cada pessoa ajusta o seu.
+
+Os arquivos recebidos vão para a pasta `WhatsUT\recebidos` **da máquina de quem recebe**. Eles são salvos sozinhos: na conversa aparece a linha `arquivo recebido: nome`.
