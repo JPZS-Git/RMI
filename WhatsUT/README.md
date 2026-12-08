@@ -1,82 +1,58 @@
 # WhatsUT
 
-Sistema de comunicação interpessoal (chat) em **Java RMI**, desenvolvido para a disciplina CC57E — Sistemas Distribuídos (UTFPR Medianeira).
+Chat em Java RMI com conversa privada, grupos, envio de arquivos e banimento. Usa só o JDK 17 ou mais novo (Swing com tema Nimbus), sem bibliotecas externas.
 
-## Estrutura
+## Pastas
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/whatsut/comum` | Contrato entre cliente e servidor: interfaces remotas e classes que trafegam pela rede (vai para as duas máquinas) |
-| `src/whatsut/servidor` | Servidor RMI: regras de negócio, estado em memória e tela de configuração |
-| `src/whatsut/cliente` | Cliente RMI: conexão com o servidor, callback e telas |
-| `bin` | Arquivos `.class` gerados pelo compilador (não editar) |
-| `lib` | Biblioteca externa FlatLaf 3.8 (aparência das telas) |
-| `docs/uml` | Diagramas UML |
+| `src/comunicacao` | O RMI: interfaces remotas `ServicoChat` e `ClienteCallback` (o contrato) e `ConexaoRmi` (publicar, procurar e tirar do ar) |
+| `src/comum` | Objetos que viajam pela rede (`Mensagem`, `UsuarioInfo`, `GrupoInfo`, `RegraSucessao`, `ChatException`), a `Criptografia` da senha e o `Visual` das telas |
+| `src/servidor` | `ServicoChatImpl` (regras e dados em memória), `FilaDeAvisos` (callbacks), `TelaServidor` e as classes de dados |
+| `src/cliente` | `TelaLogin`, `TelaPrincipal` e `ClienteCallbackImpl` |
+| `testes` | Teste automático `TesteWhatsUT` (sem telas) |
 
-## Requisitos
+## Compilar e rodar
 
-- JDK instalado nas máquinas do servidor e dos clientes (desenvolvido e testado com JDK 27).
+No Windows, dê dois cliques nos arquivos `.bat`. No Linux ou macOS, rode os `.sh` no terminal.
 
-## Compilar e executar (Windows)
+1. `compilar.bat` compila tudo para a pasta `bin`.
+2. `servidor.bat` abre a tela do servidor. Clique em **Iniciar**. A porta padrão é 1099.
+3. `cliente.bat` abre a tela de login. Abra quantas quiser para testar com vários usuários. Na primeira vez, use **Cadastrar**; depois, **Entrar**.
 
-1. **Compilar:** dê dois cliques em `compilar.bat`. Deve aparecer "Compilacao concluida."
-2. **Servidor:** abra `servidor.bat`, confira a porta (padrão 1099) e clique em **Iniciar**.
-3. **Clientes:** abra `cliente.bat` uma vez para cada usuário (pode abrir vários na mesma máquina para testar).
-   Na tela de login, deixe `localhost` em **IP do servidor** e a porta 1099, escolha um nome e uma senha e clique em **Cadastrar**.
-   Nas próximas vezes, use **Entrar**.
+Os arquivos recebidos são salvos na pasta `recebidos`, criada onde o cliente foi aberto.
 
-Se o seu JDK for antigo e mostrar "Unrecognized option: --enable-native-access", apague essa opção dos arquivos `servidor.bat` e `cliente.bat`.
-Ela só serve para o JDK recente não mostrar um aviso sobre o FlatLaf.
+## Rodar em duas máquinas
 
-## Em máquinas diferentes
+1. **Na máquina do servidor:**
+   - descubra o IP dela na rede (`ipconfig` no Windows, `ip addr` no Linux), por exemplo `192.168.0.10`;
+   - na tela do servidor, preencha **IP do servidor** com esse IP antes de clicar em **Iniciar**. É o endereço que vai dentro dos stubs entregues aos clientes.
+2. **Na máquina do cliente:** na tela de login, preencha **Servidor (IP)** com o IP do servidor e a mesma porta.
+3. **Firewall:** libere o Java no firewall **nas duas máquinas** (no Windows, aceite o aviso "Permitir acesso" na primeira execução). O servidor precisa receber conexões na porta escolhida e numa porta aleatória do serviço. O cliente também recebe conexões, porque o servidor chama o callback dele para entregar mensagens.
+4. **Cliente com mais de uma rede** (Wi-Fi e cabo, VPN, máquina virtual): o Java pode anunciar o IP errado no callback. Nesse caso, edite o `cliente.bat` informando o IP do cliente:
 
-O jeito mais simples é usar o **roteador do celular**: não precisa instalar nada, a rede da faculdade não atrapalha
-(muitas bloqueiam a comunicação entre aparelhos) e o computador não ganha uma placa de rede a mais.
+   ```
+   java -Djava.rmi.server.hostname=192.168.0.20 -cp bin cliente.TelaLogin
+   ```
 
-### Antes (uma vez)
+   Sintoma desse problema: o login funciona, mas as mensagens e as listas não chegam.
 
-1. Instale o JDK 17 ou mais novo na outra máquina (confira com `java -version`).
-2. Copie a pasta `WhatsUT` inteira (com `lib`) para ela e rode `compilar.bat` **lá**.
-   Assim cada máquina usa as classes do próprio JDK (evita o erro `UnsupportedClassVersionError`).
-3. Faça um ensaio completo com os passos abaixo, para responder às perguntas do firewall antes da hora.
+## Teste automático
 
-### Na hora
-
-1. Ligue o roteador do celular e conecte as duas máquinas nele.
-2. **Máquina do servidor:** no Prompt de Comando, rode `ipconfig` e anote o **Endereço IPv4** do Wi-Fi
-   (por exemplo, `192.168.43.15`). O IP pode mudar cada vez que o roteador é ligado: confira sempre no dia.
-3. **Máquina do servidor:** abra `servidor.bat`, preencha **IP do servidor** com esse endereço e clique em **Iniciar**.
-   Pode abrir também um `cliente.bat` nela (com `localhost`).
-4. **Outra máquina:** abra `cliente.bat`, coloque o IP anotado em **IP do servidor** (porta 1099) e clique em **Cadastrar**.
-5. **Firewall:** quando o Windows perguntar, clique em **Permitir** (redes privadas) **nas duas máquinas**.
-
-### Por que liberar o firewall nas duas
-
-- O cliente conecta no servidor: no Registry (porta 1099) e no serviço, que usa uma porta escolhida pelo Java.
-- O servidor também conecta de volta no cliente para entregar as mensagens (**callback**), em outra porta escolhida pelo Java.
-
-Por isso liberar só a porta 1099 não basta: é preciso liberar o **programa Java**. Se a pergunta não aparecer, vá em
-*Firewall do Windows Defender → Permitir um aplicativo* e marque o **Java (OpenJDK Platform binary)** em "Privada".
-
-### Se der problema
-
-| Sintoma | Causa provável | O que fazer |
-|---|---|---|
-| Erro de conexão ao clicar em Cadastrar | IP errado, servidor parado ou firewall do servidor | No cliente, rode `ping <IP do servidor>`; no PowerShell, `Test-NetConnection <IP do servidor> -Port 1099` |
-| Entra, mas as mensagens não chegam | Callback bloqueado: firewall do cliente, ou o cliente anunciou o IP errado | Libere o Java no firewall do cliente; veja o caso de várias redes abaixo |
-| `UnsupportedClassVersionError` | Classes compiladas com um JDK mais novo | Rode `compilar.bat` nessa máquina |
-| Funciona em casa e não na faculdade | A rede bloqueia a comunicação entre aparelhos | Use o roteador do celular |
-
-**Cliente com mais de uma rede** (VPN, VirtualBox, cabo e Wi-Fi juntos): o Java pode anunciar o IP errado no callback.
-Edite o `cliente.bat` dessa máquina e acrescente o IP dela logo depois de `java`:
+Depois de compilar, rode na pasta `WhatsUT`:
 
 ```
-java -Djava.rmi.server.hostname=192.168.43.20 --enable-native-access=ALL-UNNAMED -cp "bin;lib\flatlaf-3.8.jar" whatsut.cliente.ClienteMain
+javac -encoding UTF-8 -cp bin -d bin testes/TesteWhatsUT.java
+java -cp bin TesteWhatsUT
 ```
 
-Troque `192.168.43.20` pelo IPv4 do cliente (no `ipconfig` dele), ou desligue a rede extra.
+O teste sobe um servidor na porta 1199 e usa clientes de verdade por RMI. Ele confere:
+- cadastro, login e as recusas do login;
+- mensagens privadas e de grupo;
+- arquivos: o limite de tamanho e o destinatário offline;
+- pedidos de entrada em grupo;
+- banimento do grupo e da aplicação;
+- as três regras de saída do admin;
+- o aviso de servidor encerrando.
 
-### Máquinas em lugares diferentes (VPN)
-
-Com Tailscale, ZeroTier ou Radmin VPN as máquinas se enxergam como se estivessem na mesma rede. Use os IPs **da VPN**:
-no campo **IP do servidor** (nas duas telas) e no `-Djava.rmi.server.hostname` do `cliente.bat`, como acima.
+Cada item mostra `OK` ou `FALHOU`, e o teste termina com `RESULTADO: TUDO OK`.
